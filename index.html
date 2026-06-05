@@ -364,6 +364,43 @@
     background: var(--primary); transition: width 0.4s;
   }
   .stat-day-row .sd-pct { width: 36px; text-align: right; color: var(--text2); font-weight: 600; }
+
+  /* 推荐模板 */
+  .rec-grid { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow-y: auto; }
+  .rec-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border: 2px solid transparent;
+  }
+  .rec-item:hover { background: var(--hover-bg); }
+  .rec-item.selected { border-color: var(--primary); background: var(--hover-bg); }
+  .rec-item .rec-box {
+    width: 20px; height: 20px; min-width: 20px;
+    border: 2px solid #ccc;
+    border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+  }
+  .rec-item.selected .rec-box {
+    background: var(--primary); border-color: var(--primary);
+  }
+  .rec-item.selected .rec-box::after {
+    content: "✓"; color: #fff; font-size: 12px; font-weight: 700;
+  }
+  .rec-item .rec-text { font-size: 14px; }
+
+  .template-btn {
+    width: 34px; height: 34px; min-width: 34px;
+    border: none; border-radius: 8px;
+    background: var(--bg); color: var(--text3);
+    font-size: 16px; cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .template-btn:hover { background: var(--hover-bg); color: var(--primary); }
 </style>
 </head>
 <body>
@@ -426,6 +463,14 @@ const DEFAULT_CATS = [
   { key: 'study',   label: '学习',   icon: '📖', color: '#6366f1' },
   { key: 'other',   label: '其他',   icon: '📌', color: '#ec4899' },
 ];
+
+/* ========== 推荐模板 ========== */
+const RECOMMENDATIONS = {
+  diet: ['吃早餐', '喝够8杯水', '吃一份水果', '多吃蔬菜', '按时吃三餐', '少吃零食甜点', '不吃夜宵'],
+  fitness: ['晨间拉伸 10分钟', '跑步 30分钟', '俯卧撑 3组', '深蹲 3组', '散步 30分钟', '早睡 (23:00前)', '站立办公 1小时'],
+  study: ['阅读 30分钟', '背单词 15个', '学习新技术 1小时', '写日记/复盘', '听播客/音频课', '刷题练习'],
+  other: ['冥想 10分钟', '整理房间', '记账', '少刷手机', '给家人打电话', '早睡早起'],
+};
 
 /* ========== 存储 ========== */
 const STORAGE_KEY   = 'dplan_data';
@@ -583,6 +628,7 @@ function render() {
       <div class="section-body ${collapsed ? 'collapsed' : ''}">
         <div class="section-add">
           <input type="text" placeholder="添加计划…" maxlength="200" data-cat-input="${cat.key}">
+          <button class="template-btn" data-cat-tpl="${cat.key}" title="推荐模板">📋</button>
           <button data-cat-add="${cat.key}" disabled>+</button>
         </div>
         <ul class="task-list" data-cat-list="${cat.key}" data-empty="暂无计划"></ul>
@@ -716,6 +762,12 @@ document.addEventListener('click', e => {
     showCatMenu(menu.dataset.catMenu);
     return;
   }
+  // 推荐模板
+  const tpl = e.target.closest('[data-cat-tpl]');
+  if (tpl) {
+    showTemplate(tpl.dataset.catTpl);
+    return;
+  }
 });
 
 // 编辑任务：单击文本
@@ -836,6 +888,54 @@ function showCatMenu(catKey) {
     cats = cats.filter(c => c.key !== cat.key);
     saveConfig();
     saveData();
+    overlay.classList.add('hidden');
+    render();
+  };
+}
+
+/* ========== 推荐模板弹窗 ========== */
+function showTemplate(catKey) {
+  const cat = cats.find(c => c.key === catKey);
+  if (!cat) return;
+  const recs = RECOMMENDATIONS[catKey] || [];
+  if (!recs.length) { alert('该版块暂无推荐模板'); return; }
+
+  const overlay = document.getElementById('modalOverlay');
+  const content = document.getElementById('modalContent');
+
+  content.innerHTML = `
+    <h2>${escapeHtml(cat.icon)} ${escapeHtml(cat.label)} — 推荐计划</h2>
+    <p>选择你想添加的计划，可稍后编辑修改</p>
+    <div class="rec-grid">
+      ${recs.map((r, i) => `
+        <div class="rec-item selected" data-rec-idx="${i}">
+          <div class="rec-box"></div>
+          <span class="rec-text">${escapeHtml(r)}</span>
+        </div>
+      `).join('')}
+    </div>
+    <div class="btn-row">
+      <button class="btn-secondary" id="recCancel">取消</button>
+      <button class="btn-primary" id="recAdd">添加选中</button>
+    </div>
+  `;
+  overlay.classList.remove('hidden');
+
+  // 点击切换选中状态
+  content.querySelectorAll('.rec-item').forEach(el => {
+    el.addEventListener('click', () => el.classList.toggle('selected'));
+  });
+
+  document.getElementById('recCancel').onclick = () => overlay.classList.add('hidden');
+  document.getElementById('recAdd').onclick = () => {
+    const selected = content.querySelectorAll('.rec-item.selected');
+    const ds = dateToStr(currentDate);
+    const tasks = getDayData(ds)[catKey];
+    selected.forEach(el => {
+      const idx = Number(el.dataset.recIdx);
+      const text = recs[idx];
+      if (text) tasks.push({ text, done: false });
+    });
     overlay.classList.add('hidden');
     render();
   };
