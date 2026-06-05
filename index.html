@@ -391,6 +391,14 @@
     content: "✓"; color: #fff; font-size: 12px; font-weight: 700;
   }
   .rec-item .rec-text { font-size: 14px; }
+  .rec-input {
+    flex: 1; font-size: 14px;
+    border: none; background: transparent;
+    color: var(--text); outline: none;
+    padding: 2px 4px; border-radius: 4px;
+    font-family: inherit;
+  }
+  .rec-input:focus { background: var(--input-bg); }
 
   .template-btn {
     width: 34px; height: 34px; min-width: 34px;
@@ -905,12 +913,12 @@ function showTemplate(catKey) {
 
   content.innerHTML = `
     <h2>${escapeHtml(cat.icon)} ${escapeHtml(cat.label)} — 推荐计划</h2>
-    <p>选择你想添加的计划，可稍后编辑修改</p>
+    <p>点击文字可修改，选中的添加到今日计划</p>
     <div class="rec-grid">
       ${recs.map((r, i) => `
         <div class="rec-item selected" data-rec-idx="${i}">
-          <div class="rec-box"></div>
-          <span class="rec-text">${escapeHtml(r)}</span>
+          <div class="rec-box" data-tpl-check="${i}"></div>
+          <input class="rec-input" value="${escapeHtml(r)}" data-tpl-text="${i}">
         </div>
       `).join('')}
     </div>
@@ -921,19 +929,25 @@ function showTemplate(catKey) {
   `;
   overlay.classList.remove('hidden');
 
-  // 点击切换选中状态
-  content.querySelectorAll('.rec-item').forEach(el => {
-    el.addEventListener('click', () => el.classList.toggle('selected'));
+  // 点击选框切换选中状态（点击文字不切换，因为是输入框）
+  content.querySelectorAll('[data-tpl-check]').forEach(box => {
+    box.addEventListener('click', e => {
+      e.stopPropagation();
+      box.parentElement.classList.toggle('selected');
+    });
+  });
+  // 点击输入框只聚焦不切换选中
+  content.querySelectorAll('.rec-input').forEach(inp => {
+    inp.addEventListener('click', e => e.stopPropagation());
   });
 
   document.getElementById('recCancel').onclick = () => overlay.classList.add('hidden');
   document.getElementById('recAdd').onclick = () => {
-    const selected = content.querySelectorAll('.rec-item.selected');
     const ds = dateToStr(currentDate);
     const tasks = getDayData(ds)[catKey];
-    selected.forEach(el => {
-      const idx = Number(el.dataset.recIdx);
-      const text = recs[idx];
+    content.querySelectorAll('.rec-item.selected').forEach(el => {
+      const input = el.querySelector('.rec-input');
+      const text = input.value.trim();
       if (text) tasks.push({ text, done: false });
     });
     overlay.classList.add('hidden');
